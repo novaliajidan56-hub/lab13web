@@ -1,0 +1,1600 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Praktikum 13: Testing, Debugging &amp; Pagination AJAX — Lab10Web</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      font-family: 'Inter', ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      margin: 0;
+      background: #0f172a;
+      color: #f8fafc;
+    }
+    .code-font {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
+    }
+    /* Custom subtle scrollbars */
+    .dark-scroll::-webkit-scrollbar { width: 8px; height: 8px; }
+    .dark-scroll::-webkit-scrollbar-track { background: #0f172a; }
+    .dark-scroll::-webkit-scrollbar-thumb { background: #334155; border-radius: 4px; }
+    .dark-scroll::-webkit-scrollbar-thumb:hover { background: #475569; }
+    .light-scroll::-webkit-scrollbar { width: 8px; height: 8px; }
+    .light-scroll::-webkit-scrollbar-track { background: #f1f5f9; }
+    .light-scroll::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 4px; }
+    .light-scroll::-webkit-scrollbar-thumb:hover { background: #94a3b8; }
+
+    /* Syntax highlight tokens */
+    .tok-comment { color: #64748b; font-style: italic; }
+    .tok-keyword { color: #c084fc; font-weight: 500; }
+    .tok-string { color: #86efac; }
+    .tok-number { color: #fdba74; }
+    .tok-var { color: #7dd3fc; }
+    .tok-tag { color: #f472b6; }
+    .tok-attr { color: #fcd34d; }
+    .tok-fn { color: #60a5fa; }
+
+    .line-row { display: flex; min-height: 1.45rem; }
+    .line-num {
+      width: 2.75rem;
+      flex-shrink: 0;
+      text-align: right;
+      padding-right: 0.9rem;
+      color: #475569;
+      user-select: none;
+    }
+    .line-code {
+      white-space: pre;
+      padding-right: 1rem;
+    }
+    @media (min-width: 1024px) {
+      .workspace-split {
+        height: calc(100vh - 57px);
+      }
+    }
+    .panel-hidden { display: none !important; }
+    .toast {
+      position: fixed;
+      bottom: 1.25rem;
+      right: 1.25rem;
+      z-index: 50;
+      transform: translateY(150%);
+      opacity: 0;
+      transition: all 0.25s ease;
+    }
+    .toast.show {
+      transform: translateY(0);
+      opacity: 1;
+    }
+    .spinner {
+      width: 14px;
+      height: 14px;
+      border: 2px solid #cbd5e1;
+      border-top-color: #2563eb;
+      border-radius: 50%;
+      animation: spin 0.7s linear infinite;
+      display: inline-block;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+  <!-- Top Toolbar -->
+  <header class="bg-slate-900 border-b border-slate-700/80 px-3 sm:px-5 py-2.5 flex items-center justify-between gap-3 sticky top-0 z-30">
+    <div class="flex items-center gap-2.5 min-w-0">
+      <div class="w-8 h-8 rounded-lg bg-blue-600 flex items-center justify-center font-bold text-sm text-white shrink-0">P13</div>
+      <div class="min-w-0">
+        <h1 class="text-sm sm:text-base font-semibold text-white truncate">Praktikum 13 — Lab10Web</h1>
+        <p class="text-[11px] text-slate-400 truncate hidden sm:block">Testing, Debugging, Evaluasi Performa, Usability &amp; Pagination AJAX</p>
+      </div>
+    </div>
+
+    <div class="flex items-center gap-2 shrink-0">
+      <!-- Layout Switcher -->
+      <div class="inline-flex bg-slate-800 rounded-lg p-0.5 border border-slate-700 text-xs">
+        <button id="btnViewSplit" type="button" class="px-2.5 py-1 rounded-md font-medium bg-blue-600 text-white transition">Split</button>
+        <button id="btnViewCode" type="button" class="px-2.5 py-1 rounded-md font-medium text-slate-300 hover:text-white transition">Kode</button>
+        <button id="btnViewResult" type="button" class="px-2.5 py-1 rounded-md font-medium text-slate-300 hover:text-white transition">Hasil</button>
+      </div>
+
+      <label class="hidden md:inline-flex items-center gap-1.5 text-xs text-slate-300 bg-slate-800 border border-slate-700 px-2.5 py-1 rounded-lg cursor-pointer select-none" title="Aktifkan fitur Tantangan Pengembangan (Halaman 11 modul)">
+        <input id="toggleChallenge" type="checkbox" checked class="accent-blue-500 rounded">
+        <span>Fitur Tantangan</span>
+      </label>
+    </div>
+  </header>
+
+  <!-- Main Split Workspace -->
+  <main id="workspace" class="workspace-split flex-1 flex flex-col lg:flex-row overflow-hidden">
+
+    <!-- LEFT PANEL: CODE -->
+    <section id="leftPanel" class="w-full lg:w-1/2 bg-slate-950 border-b lg:border-b-0 lg:border-r border-slate-800 flex flex-col min-h-[420px] lg:min-h-0">
+      <!-- File Tabs -->
+      <div class="bg-slate-900 border-b border-slate-800 px-2 pt-2 flex items-end justify-between gap-2 overflow-x-auto dark-scroll">
+        <div class="flex items-end gap-1" id="fileTabs" role="tablist">
+          <button type="button" data-file="php" class="file-tab px-3 py-1.5 text-xs font-medium rounded-t-lg border border-b-0 border-slate-700 bg-slate-950 text-sky-300 whitespace-nowrap transition">
+            api/artikel-list.php
+          </button>
+          <button type="button" data-file="html" class="file-tab px-3 py-1.5 text-xs font-medium rounded-t-lg border border-b-0 border-transparent text-slate-400 hover:text-slate-200 whitespace-nowrap transition">
+            module/artikel/index.php
+          </button>
+          <button type="button" data-file="js" class="file-tab px-3 py-1.5 text-xs font-medium rounded-t-lg border border-b-0 border-transparent text-slate-400 hover:text-slate-200 whitespace-nowrap transition">
+            assets/js/artikel-list.js
+          </button>
+          <button type="button" data-file="debug" class="file-tab px-3 py-1.5 text-xs font-medium rounded-t-lg border border-b-0 border-transparent text-slate-400 hover:text-slate-200 whitespace-nowrap transition">
+            config/debug.php
+          </button>
+        </div>
+        <button id="btnCopyCode" type="button" class="mb-1.5 shrink-0 px-2.5 py-1 text-[11px] font-medium rounded bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 transition">
+          Salin Kode
+        </button>
+      </div>
+
+      <!-- Mobile challenge toggle -->
+      <div class="md:hidden bg-slate-900/60 border-b border-slate-800 px-3 py-1.5 flex items-center justify-between text-xs text-slate-300">
+        <span>Mode kode:</span>
+        <label class="inline-flex items-center gap-1.5 cursor-pointer">
+          <input id="toggleChallengeMobile" type="checkbox" checked class="accent-blue-500">
+          <span>Sertakan Fitur Tantangan (Bag. 10)</span>
+        </label>
+      </div>
+
+      <!-- Code Editor Body -->
+      <div id="codeViewer" class="flex-1 overflow-auto dark-scroll py-3 text-[12.5px] leading-relaxed code-font select-text"></div>
+
+      <!-- Code Footer Status Bar -->
+      <div class="bg-slate-900 border-t border-slate-800 px-3 py-1.5 flex items-center justify-between text-[11px] text-slate-400">
+        <span id="codeStatusLeft">PHP 8 • Prepared Statement (MySQLi)</span>
+        <span id="codeStatusRight" class="text-slate-300 font-medium">UTF-8</span>
+      </div>
+    </section>
+
+    <!-- RIGHT PANEL: RESULT / OUTPUT -->
+    <section id="rightPanel" class="w-full lg:w-1/2 bg-slate-50 text-slate-900 flex flex-col min-h-[500px] lg:min-h-0">
+      <!-- Result Sub-Navigation Tabs -->
+      <div class="bg-white border-b border-slate-200 px-3 pt-2 flex items-center justify-between gap-2 overflow-x-auto light-scroll">
+        <div class="flex items-end gap-1" id="resultTabs">
+          <button type="button" data-tab="app" class="res-tab px-3 py-2 text-xs font-semibold border-b-2 border-blue-600 text-blue-700 whitespace-nowrap transition">
+            Hasil Aplikasi (AJAX)
+          </button>
+          <button type="button" data-tab="testing" class="res-tab px-3 py-2 text-xs font-medium border-b-2 border-transparent text-slate-500 hover:text-slate-800 whitespace-nowrap transition">
+            Testing TC &amp; AJ
+          </button>
+          <button type="button" data-tab="perf" class="res-tab px-3 py-2 text-xs font-medium border-b-2 border-transparent text-slate-500 hover:text-slate-800 whitespace-nowrap transition">
+            Performa &amp; Usability
+          </button>
+          <button type="button" data-tab="refleksi" class="res-tab px-3 py-2 text-xs font-medium border-b-2 border-transparent text-slate-500 hover:text-slate-800 whitespace-nowrap transition">
+            Analisis &amp; Refleksi
+          </button>
+        </div>
+        <span class="hidden sm:inline-flex items-center gap-1.5 text-[11px] text-emerald-700 bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded-full mb-1.5 shrink-0">
+          <span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
+          Simulasi Aktif
+        </span>
+      </div>
+
+      <!-- Result Scroll Container -->
+      <div class="flex-1 overflow-auto light-scroll p-4 space-y-4">
+
+        <!-- TAB 1: LIVE AJAX APPLICATION -->
+        <div id="tab-app" class="space-y-4">
+          <div class="bg-blue-50 border border-blue-200/80 rounded-lg px-3 py-2 text-xs text-blue-900 flex items-start justify-between gap-2">
+            <span>Pratinjau ini menjalankan simulasi in-browser dari <strong>api/artikel-list.php</strong> (25 artikel contoh) karena server PHP/MySQL tidak berjalan di pratinjau. Ketik kata kunci untuk melihat <strong>debounce 350ms</strong> dan respons JSON secara langsung.</span>
+          </div>
+
+          <!-- Simulated module/artikel/index.php -->
+          <div class="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
+            <div class="bg-slate-800 text-white px-4 py-2 flex items-center justify-between text-xs">
+              <div class="flex items-center gap-2 min-w-0">
+                <div class="flex gap-1 shrink-0">
+                  <span class="w-2.5 h-2.5 rounded-full bg-rose-400"></span>
+                  <span class="w-2.5 h-2.5 rounded-full bg-amber-400"></span>
+                  <span class="w-2.5 h-2.5 rounded-full bg-emerald-400"></span>
+                </div>
+                <span class="code-font text-[11px] text-slate-300 truncate bg-slate-900/80 px-2 py-0.5 rounded">http://localhost/Lab10Web/module/artikel/index.php</span>
+              </div>
+              <label class="inline-flex items-center gap-1.5 text-[11px] text-rose-200 cursor-pointer shrink-0 ml-2" title="Simulasikan error HTTP 500 untuk menguji AJ-08">
+                <input id="simulateError" type="checkbox" class="accent-rose-500">
+                <span>Simulasi Error 500</span>
+              </label>
+            </div>
+
+            <div class="p-4 sm:p-5">
+              <div class="flex flex-wrap items-end justify-between gap-3 mb-4">
+                <div>
+                  <h2 class="text-lg font-bold text-slate-900">Daftar Artikel</h2>
+                  <p class="text-xs text-slate-500">Modul Lab10Web — Pencarian &amp; Pagination AJAX</p>
+                </div>
+                <div id="statusBadge" class="text-xs font-medium text-slate-600 bg-slate-100 px-2.5 py-1 rounded-full flex items-center gap-1.5" aria-live="polite">
+                  Memuat data...
+                </div>
+              </div>
+
+              <!-- Search & Challenge Controls -->
+              <div class="grid grid-cols-1 sm:grid-cols-12 gap-2.5 mb-4">
+                <div class="sm:col-span-6">
+                  <label for="keyword" class="block text-[11px] font-semibold text-slate-600 mb-1">Cari artikel</label>
+                  <div class="relative">
+                    <input
+                      type="search"
+                      id="keyword"
+                      placeholder="Ketik judul atau isi artikel..."
+                      autocomplete="off"
+                      class="w-full px-3 py-2 text-sm rounded-lg border border-slate-300 bg-white focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+                    >
+                  </div>
+                </div>
+                <div id="challengeControls" class="sm:col-span-6 grid grid-cols-2 gap-2.5">
+                  <div>
+                    <label for="perPageSelect" class="block text-[11px] font-semibold text-slate-600 mb-1">Data / halaman</label>
+                    <select id="perPageSelect" class="w-full px-2.5 py-2 text-sm rounded-lg border border-slate-300 bg-white focus:outline-none focus:ring-2 focus:ring-blue-500">
+                      <option value="5">5 data</option>
+                      <option value="10" selected>10 data</option>
+                      <option value="20">20 data</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label for="sortSelect" class="block text-[11px] font-semibold text-slate-600 mb-1">Urutkan</label>
+                    <select id="sortSelect" class="w-full px-2.5 py-2 text-sm rounded-lg border border-slate-300 bg-white focus:outline-none focus:ring-2 focus:ring-blue-500">
+                      <option value="terbaru" selected>Terbaru (DESC)</option>
+                      <option value="terlama">Terlama (ASC)</option>
+                    </select>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Quick XSS / Empty test chips -->
+              <div class="flex flex-wrap items-center gap-1.5 mb-4 text-[11px]">
+                <span class="text-slate-500">Uji cepat:</span>
+                <button type="button" class="quick-search px-2 py-0.5 rounded bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-200" data-q="PHP">PHP</button>
+                <button type="button" class="quick-search px-2 py-0.5 rounded bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-200" data-q="AJAX">AJAX</button>
+                <button type="button" class="quick-search px-2 py-0.5 rounded bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-200" data-q="zzz_tidak_ada">Tidak cocok</button>
+                <button type="button" class="quick-search px-2 py-0.5 rounded bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200" data-q="<img src=x onerror=alert(1)>">Uji XSS</button>
+                <button type="button" class="quick-search px-2 py-0.5 rounded bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-200" data-q="">Reset</button>
+              </div>
+
+              <!-- Article List Output -->
+              <div id="article-list" class="space-y-2.5 min-h-[180px]"></div>
+
+              <!-- Pagination Output -->
+              <nav id="pagination" aria-label="Navigasi halaman" class="mt-4 pt-3 border-t border-slate-200 flex flex-wrap items-center justify-between gap-2"></nav>
+            </div>
+          </div>
+
+          <!-- Simulated DevTools Network / JSON Inspector -->
+          <div class="bg-slate-900 rounded-xl border border-slate-700 overflow-hidden text-slate-100">
+            <div class="px-3.5 py-2 bg-slate-800 border-b border-slate-700 flex flex-wrap items-center justify-between gap-2 text-xs">
+              <div class="flex items-center gap-2">
+                <span class="font-semibold text-slate-200">DevTools Network Inspector</span>
+                <span id="netStatus" class="px-2 py-0.5 rounded text-[11px] font-semibold bg-emerald-900/70 text-emerald-300 border border-emerald-700">200 OK</span>
+              </div>
+              <span id="netMeta" class="text-[11px] text-slate-400 code-font">0 ms</span>
+            </div>
+            <div class="px-3.5 py-2 border-b border-slate-800 text-[11px] code-font text-sky-300 break-all" id="netUrl">
+              GET api/artikel-list.php?q=&amp;page=1
+            </div>
+            <pre id="netResponse" class="p-3 text-[11px] leading-relaxed code-font text-emerald-200 overflow-auto max-h-56 dark-scroll m-0"></pre>
+          </div>
+        </div>
+
+        <!-- TAB 2: TESTING (TC-01..TC-10 & AJ-01..AJ-08 & DEBUGGING) -->
+        <div id="tab-testing" class="space-y-4 hidden">
+          <!-- Summary KPI Row -->
+          <div class="grid grid-cols-3 gap-2.5">
+            <div class="bg-white rounded-xl border border-slate-200 p-3 text-center">
+              <p class="text-[11px] font-medium text-slate-500">Total Test Case</p>
+              <p id="kpiTotal" class="text-xl font-bold text-slate-900 mt-0.5">18</p>
+            </div>
+            <div class="bg-emerald-50 rounded-xl border border-emerald-200 p-3 text-center">
+              <p class="text-[11px] font-medium text-emerald-700">PASS</p>
+              <p id="kpiPass" class="text-xl font-bold text-emerald-800 mt-0.5">0</p>
+            </div>
+            <div class="bg-rose-50 rounded-xl border border-rose-200 p-3 text-center">
+              <p class="text-[11px] font-medium text-rose-700">FAIL</p>
+              <p id="kpiFail" class="text-xl font-bold text-rose-800 mt-0.5">0</p>
+            </div>
+          </div>
+
+          <!-- Praktik A & B: TC-01..TC-10 -->
+          <div class="bg-white rounded-xl border border-slate-200 overflow-hidden shadow-sm">
+            <div class="px-4 py-3 border-b border-slate-200 flex items-center justify-between gap-2">
+              <div>
+                <h3 class="text-sm font-bold text-slate-900">Praktik A &amp; B — Pengujian Fungsional (TC-01 s.d. TC-10)</h3>
+                <p class="text-[11px] text-slate-500">Klik badge status untuk mengubah PASS / FAIL saat Anda melakukan praktik di localhost.</p>
+              </div>
+            </div>
+            <div class="overflow-x-auto">
+              <table class="w-full text-left text-xs border-collapse">
+                <thead>
+                  <tr class="bg-slate-100 text-slate-700 border-b border-slate-200">
+                    <th class="py-2 px-3 font-semibold whitespace-nowrap">ID</th>
+                    <th class="py-2 px-3 font-semibold">Fitur</th>
+                    <th class="py-2 px-3 font-semibold">Hasil yang Diharapkan &amp; Aktual</th>
+                    <th class="py-2 px-3 font-semibold text-center">Status</th>
+                  </tr>
+                </thead>
+                <tbody id="tcTableBody" class="divide-y divide-slate-200"></tbody>
+              </table>
+            </div>
+          </div>
+
+          <!-- Pengujian Fitur AJAX: AJ-01..AJ-08 -->
+          <div class="bg-white rounded-xl border border-slate-200 overflow-hidden shadow-sm">
+            <div class="px-4 py-3 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <h3 class="text-sm font-bold text-slate-900">Pengujian Fitur Pagination &amp; AJAX (AJ-01 s.d. AJ-08)</h3>
+                <p class="text-[11px] text-slate-500">Jalankan pengujian otomatis pada simulasi endpoint langsung dari browser.</p>
+              </div>
+              <button id="btnRunAjaxTests" type="button" class="px-3 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold transition">
+                Jalankan Tes AJ
+              </button>
+            </div>
+            <div class="overflow-x-auto">
+              <table class="w-full text-left text-xs border-collapse">
+                <thead>
+                  <tr class="bg-slate-100 text-slate-700 border-b border-slate-200">
+                    <th class="py-2 px-3 font-semibold whitespace-nowrap">ID</th>
+                    <th class="py-2 px-3 font-semibold">Skenario</th>
+                    <th class="py-2 px-3 font-semibold">Hasil Pengujian</th>
+                    <th class="py-2 px-3 font-semibold text-center">Status</th>
+                  </tr>
+                </thead>
+                <tbody id="ajTableBody" class="divide-y divide-slate-200"></tbody>
+              </table>
+            </div>
+          </div>
+
+          <!-- Praktik C: Debugging Reference -->
+          <div class="bg-white rounded-xl border border-slate-200 overflow-hidden shadow-sm">
+            <div class="px-4 py-3 border-b border-slate-200">
+              <h3 class="text-sm font-bold text-slate-900">Praktik C — Panduan Cepat Debugging Browser &amp; PHP</h3>
+              <p class="text-[11px] text-slate-500">Lihat tab <span class="code-font font-semibold">config/debug.php</span> di panel kiri untuk contoh konfigurasi error logging.</p>
+            </div>
+            <div class="overflow-x-auto">
+              <table class="w-full text-left text-xs border-collapse">
+                <thead>
+                  <tr class="bg-slate-100 text-slate-700 border-b border-slate-200">
+                    <th class="py-2 px-3 font-semibold">Gejala</th>
+                    <th class="py-2 px-3 font-semibold">Pemeriksaan Awal</th>
+                  </tr>
+                </thead>
+                <tbody class="divide-y divide-slate-200 text-slate-700">
+                  <tr><td class="py-2 px-3 font-semibold code-font text-rose-700 whitespace-nowrap">404 Not Found</td><td class="py-2 px-3">Periksa URL, route, nama file, dan konfigurasi rewrite.</td></tr>
+                  <tr><td class="py-2 px-3 font-semibold code-font text-amber-700 whitespace-nowrap">401 Unauthorized</td><td class="py-2 px-3">Periksa status login, session, dan mekanisme autentikasi API.</td></tr>
+                  <tr><td class="py-2 px-3 font-semibold code-font text-amber-700 whitespace-nowrap">403 Forbidden</td><td class="py-2 px-3">Periksa hak akses/role dan aturan otorisasi.</td></tr>
+                  <tr><td class="py-2 px-3 font-semibold code-font text-rose-700 whitespace-nowrap">500 Internal Server Error</td><td class="py-2 px-3">Periksa log PHP/server dan kesalahan query atau pemanggilan fungsi.</td></tr>
+                  <tr><td class="py-2 px-3 font-semibold code-font text-purple-700 whitespace-nowrap">CORS error</td><td class="py-2 px-3">Periksa origin dan konfigurasi CORS jika frontend dan API berbeda origin.</td></tr>
+                  <tr><td class="py-2 px-3 font-semibold code-font text-blue-700 whitespace-nowrap">JSON parse error</td><td class="py-2 px-3">Periksa response mentah; pastikan tidak ada warning PHP atau HTML sebelum JSON.</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+
+        <!-- TAB 3: PERFORMA & USABILITY -->
+        <div id="tab-perf" class="space-y-4 hidden">
+          <div class="bg-amber-50 border border-amber-200 rounded-lg px-3 py-2 text-xs text-amber-900">
+            <strong>Catatan Laporan:</strong> Angka performa dan usability di bawah adalah <em>data contoh/template</em> untuk membantu menyusun laporan. Ganti dengan hasil pengukuran asli dari Chrome DevTools/Lighthouse &amp; 3 responden Anda sebelum dikumpulkan.
+          </div>
+
+          <!-- Praktik D: Performance Audit -->
+          <div class="bg-white rounded-xl border border-slate-200 p-4 shadow-sm space-y-3">
+            <div>
+              <h3 class="text-sm font-bold text-slate-900">Praktik D — Audit Performa Halaman (Sebelum vs Sesudah Pagination)</h3>
+              <p class="text-[11px] text-slate-500">Visualisasi perbandingan indikator utama ketika daftar artikel menerapkan LIMIT/OFFSET.</p>
+            </div>
+            <div class="relative h-56 w-full">
+              <canvas id="perfChart"></canvas>
+            </div>
+            <div class="overflow-x-auto">
+              <table class="w-full text-left text-xs border-collapse border border-slate-200">
+                <thead>
+                  <tr class="bg-slate-100 text-slate-700">
+                    <th class="py-2 px-3 border-b border-slate-200">Indikator</th>
+                    <th class="py-2 px-3 border-b border-slate-200">Sebelum Optimasi</th>
+                    <th class="py-2 px-3 border-b border-slate-200">Sesudah Pagination</th>
+                  </tr>
+                </thead>
+                <tbody class="divide-y divide-slate-200 text-slate-700">
+                  <tr><td class="py-1.5 px-3 font-medium">Jumlah record per respons</td><td class="py-1.5 px-3">25 (semua data)</td><td class="py-1.5 px-3 text-emerald-700 font-semibold">10 data (LIMIT 10)</td></tr>
+                  <tr><td class="py-1.5 px-3 font-medium">Ukuran respons JSON (contoh)</td><td class="py-1.5 px-3">18,4 KB</td><td class="py-1.5 px-3 text-emerald-700 font-semibold">7,6 KB</td></tr>
+                  <tr><td class="py-1.5 px-3 font-medium">Waktu respons API (contoh)</td><td class="py-1.5 px-3">145 ms</td><td class="py-1.5 px-3 text-emerald-700 font-semibold">62 ms</td></tr>
+                  <tr><td class="py-1.5 px-3 font-medium">Skor Lighthouse (contoh)</td><td class="py-1.5 px-3">82</td><td class="py-1.5 px-3 text-emerald-700 font-semibold">95</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          <!-- Praktik E: Usability Questionnaire Calculator -->
+          <div class="bg-white rounded-xl border border-slate-200 p-4 shadow-sm space-y-3">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <h3 class="text-sm font-bold text-slate-900">Praktik E — Kuesioner Persepsi Sederhana (n = 3, skala 1–5)</h3>
+                <p class="text-[11px] text-slate-500">Sesuaikan skor responden R1, R2, R3 untuk menghitung rata-rata otomatis.</p>
+              </div>
+              <div class="bg-blue-50 border border-blue-200 rounded-lg px-3 py-1.5 text-center">
+                <div class="text-[10px] font-medium text-blue-700">Rata-rata Total</div>
+                <div id="usabilityAvg" class="text-base font-bold text-blue-800">4,33 / 5</div>
+              </div>
+            </div>
+            <div class="overflow-x-auto">
+              <table class="w-full text-left text-xs border-collapse">
+                <thead>
+                  <tr class="bg-slate-100 text-slate-700 border-b border-slate-200">
+                    <th class="py-2 px-2 font-semibold">Pernyataan</th>
+                    <th class="py-2 px-1.5 font-semibold text-center">R1</th>
+                    <th class="py-2 px-1.5 font-semibold text-center">R2</th>
+                    <th class="py-2 px-1.5 font-semibold text-center">R3</th>
+                    <th class="py-2 px-2 font-semibold text-center">Rata-rata</th>
+                  </tr>
+                </thead>
+                <tbody id="usabilityBody" class="divide-y divide-slate-200"></tbody>
+              </table>
+            </div>
+            <p class="text-[11px] text-slate-500 italic">Catatan modul: Evaluasi ini bukan klaim pengukuran SUS standar dan hasil dari 3 responden tidak mewakili seluruh populasi pengguna.</p>
+          </div>
+        </div>
+
+        <!-- TAB 4: ANALISIS & REFLEKSI -->
+        <div id="tab-refleksi" class="space-y-4 hidden">
+          <!-- Analisis Prioritas -->
+          <div class="bg-white rounded-xl border border-slate-200 overflow-hidden shadow-sm">
+            <div class="px-4 py-3 border-b border-slate-200">
+              <h3 class="text-sm font-bold text-slate-900">Analisis Prioritas &amp; Rekomendasi (Bagian 10)</h3>
+            </div>
+            <div class="overflow-x-auto">
+              <table class="w-full text-left text-xs border-collapse">
+                <thead>
+                  <tr class="bg-slate-100 text-slate-700 border-b border-slate-200">
+                    <th class="py-2 px-3 font-semibold">Temuan</th>
+                    <th class="py-2 px-3 font-semibold">Prioritas</th>
+                    <th class="py-2 px-3 font-semibold">Rekomendasi</th>
+                  </tr>
+                </thead>
+                <tbody class="divide-y divide-slate-200 text-slate-700">
+                  <tr>
+                    <td class="py-2 px-3">Input pencarian berpotensi memicu XSS bila ditampilkan dengan <code class="text-[11px] bg-slate-100 px-1 rounded">innerHTML</code>.</td>
+                    <td class="py-2 px-3"><span class="px-2 py-0.5 rounded-full bg-rose-100 text-rose-700 font-semibold text-[11px]">Tinggi</span></td>
+                    <td class="py-2 px-3">Gunakan <code class="text-[11px] bg-slate-100 px-1 rounded">textContent</code> saat menyisipkan data API ke DOM.</td>
+                  </tr>
+                  <tr>
+                    <td class="py-2 px-3">Query tanpa pagination membebani server &amp; memperbesar ukuran JSON.</td>
+                    <td class="py-2 px-3"><span class="px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 font-semibold text-[11px]">Sedang</span></td>
+                    <td class="py-2 px-3">Terapkan <code class="text-[11px] bg-slate-100 px-1 rounded">LIMIT ? OFFSET ?</code> dengan prepared statement.</td>
+                  </tr>
+                  <tr>
+                    <td class="py-2 px-3">Ketikan cepat mengirim terlalu banyak request ke server.</td>
+                    <td class="py-2 px-3"><span class="px-2 py-0.5 rounded-full bg-sky-100 text-sky-800 font-semibold text-[11px]">Rendah</span></td>
+                    <td class="py-2 px-3">Terapkan debounce 350ms dan reset <code class="text-[11px] bg-slate-100 px-1 rounded">currentPage = 1</code> saat kata kunci berubah.</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          <!-- 7 Pertanyaan Refleksi -->
+          <div class="bg-white rounded-xl border border-slate-200 p-4 shadow-sm space-y-2">
+            <h3 class="text-sm font-bold text-slate-900 mb-2">Jawaban 7 Pertanyaan Refleksi (Bagian 14)</h3>
+            <div id="reflectionList" class="space-y-2"></div>
+          </div>
+        </div>
+
+      </div>
+    </section>
+
+  </main>
+
+  <!-- Toast Notification -->
+  <div id="toast" class="toast bg-slate-900 text-white text-xs font-medium px-3.5 py-2.5 rounded-lg shadow-lg border border-slate-700"></div>
+
+  <script>
+    // =========================================================
+    // 1. SAMPLE ARTICLES DATASET (25 records for Lab10Web demo)
+    // =========================================================
+    const ARTICLES_DB = [
+      { id: 25, judul: 'Optimasi Pagination dengan LIMIT dan OFFSET di MySQL', isi: 'Membatasi jumlah record per respons JSON mencegah browser dan database kelebihan beban saat data berkembang.' },
+      { id: 24, judul: 'Menerapkan Debounce 350ms pada Pencarian AJAX', isi: 'Debounce menunda pengiriman request Fetch API sampai pengguna berhenti mengetik sejenak sehingga traffic server hemat.' },
+      { id: 23, judul: 'Keamanan DOM: Mengapa textContent Lebih Aman dari innerHTML', isi: 'Menggunakan textContent memastikan string dari server ditampilkan sebagai teks biasa dan tidak dieksekusi sebagai HTML atau script.' },
+      { id: 22, judul: 'Prepared Statement MySQLi untuk Mencegah SQL Injection', isi: 'Parameter pencarian LIKE, LIMIT, dan OFFSET wajib di-bind menggunakan bind_param agar input pengguna tidak merusak struktur SQL.' },
+      { id: 21, judul: 'Penanganan Error Konsisten pada Endpoint API PHP', isi: 'Gunakan blok try-catch dengan Throwable, catat detail error via error_log, dan kembalikan kode HTTP 500 beserta JSON yang rapi.' },
+      { id: 20, judul: 'Panduan Debugging Tab Network di Chrome DevTools', isi: 'Periksa URL, query string, HTTP status code, durasi, dan pastikan response mentah benar-benar JSON tanpa warning PHP.' },
+      { id: 19, judul: 'Evaluasi Performa Web Menggunakan Lighthouse', isi: 'Audit performa pada kondisi jaringan yang konsisten untuk mengamati waktu muat, ukuran resource, dan peluang optimasi.' },
+      { id: 18, judul: 'Menyusun Test Case Fungsional dan Nonfungsional', isi: 'Setiap test case harus memiliki kondisi awal, langkah uji, hasil yang diharapkan, hasil aktual, serta status PASS atau FAIL.' },
+      { id: 17, judul: 'Regression Testing Setelah Perbaikan Bug', isi: 'Setelah kode diperbaiki, jalankan ulang test case yang gagal beserta fitur lain yang berpotensi terdampak perubahan.' },
+      { id: 16, judul: 'Konfigurasi Log Error PHP di Lingkungan Pengembangan', isi: 'Aktifkan display_errors saat debugging lokal, namun matikan di server produksi agar informasi sensitif tidak bocor.' },
+      { id: 15, judul: 'Evaluasi Usability dengan Skenario Tugas Pengguna', isi: 'Amati minimal tiga responden menjalankan tugas inti tanpa diarahkan langkah demi langkah untuk menemukan hambatan navigasi.' },
+      { id: 14, judul: 'Validasi Input Sisi Server untuk Parameter Halaman', isi: 'Gunakan filter_input dengan FILTER_VALIDATE_INT agar parameter page negatif, nol, atau teks tidak valid kembali ke halaman 1.' },
+      { id: 13, judul: 'Memahami Alur Fetch API dan Async Await', isi: 'Fetch API memungkinkan permintaan HTTP asynchronous di JavaScript tanpa perlu memuat ulang seluruh halaman web.' },
+      { id: 12, judul: 'Membedakan Error 401 Unauthorized dan 403 Forbidden', isi: 'Kode 401 menandakan pengguna belum terautentikasi, sedangkan 403 berarti sesi valid namun hak akses tidak mencukupi.' },
+      { id: 11, judul: 'Mengatasi Error JSON Parse pada Response API', isi: 'Pastikan file config.php tidak mencetak spasi, HTML, atau PHP notice sebelum header Content-Type: application/json.' },
+      { id: 10, judul: 'Whitelist Kolom Pengurutan untuk Query ORDER BY', isi: 'Hindari memasukkan input pengguna langsung ke klausa ORDER BY; petakan opsi terbaru atau terlama melalui daftar whitelist.' },
+      { id: 9, judul: 'Dasar Autentikasi Sesi PHP pada Lab10Web', isi: 'Lindungi halaman dashboard dan endpoint sensitif dengan pengecekan $_SESSION serta akhiri sesi secara bersih saat logout.' },
+      { id: 8, judul: 'Aksesibilitas Status Dinamis dengan aria-live Polite', isi: 'Atribut aria-live pada elemen status membantu pembaca layar mengumumkan perubahan jumlah data hasil pencarian AJAX.' },
+      { id: 7, judul: 'Merancang Pesan Validasi Form yang Informatif', isi: 'Pesan kesalahan yang jelas dan spesifik membantu pengguna memperbaiki input tanpa membocorkan detail teknis backend.' },
+      { id: 6, judul: 'Pengelolaan Data CRUD Terstruktur pada Modul Artikel', isi: 'Pisahkan logika Create, Read, Update, dan Delete dengan konfirmasi penghapusan agar mencegah kehilangan data tak sengaja.' },
+      { id: 5, judul: 'Menguji Kasus Batas Pencarian Kosong dan Tidak Cocok', isi: 'Pastikan saat kata kunci dihapus seluruh data tampil kembali, dan pesan data tidak ditemukan muncul bila hasil kosong.' },
+      { id: 4, judul: 'Struktur Folder Modular untuk Aplikasi Web PHP', isi: 'Pisahkan endpoint api/, aset frontend assets/js/, dan tampilan module/artikel/ agar pemeliharaan proyek lebih rapi.' },
+      { id: 3, judul: 'Mereset Halaman ke 1 Saat Kata Kunci Berubah', isi: 'Jika pengguna berada di halaman akhir lalu mengganti pencarian, reset currentPage = 1 agar hasil tidak menunjuk halaman kosong.' },
+      { id: 2, judul: 'Memeriksa CORS pada Frontend dan Backend Berbeda Origin', isi: 'Konfigurasikan header Access-Control-Allow-Origin secara selektif jika aplikasi klien dan API berada pada domain berbeda.' },
+      { id: 1, judul: 'Pengantar Pemrograman Web Berbasis PHP dan MySQL', isi: 'Pelajari fondasi arsitektur client-server, pemrosesan request HTTP, serta pengelolaan basis data relasional untuk aplikasi web.' }
+    ];
+
+    // =========================================================
+    // 2. SOURCE CODE TEMPLATES (LEFT PANEL)
+    // =========================================================
+    function getCodeSource(fileKey, withChallenge) {
+      if (fileKey === 'php') {
+        if (!withChallenge) {
+          return `<?php
+require_once __DIR__ . '/../config.php';
+header('Content-Type: application/json; charset=utf-8');
+
+try {
+    // Sesuaikan dengan mekanisme koneksi pada proyek Anda.
+    $conn = $db->conn;
+
+    $keyword = trim($_GET['q'] ?? '');
+    $page = filter_input(INPUT_GET, 'page', FILTER_VALIDATE_INT);
+    $perPage = 10;
+
+    $page = ($page && $page > 0) ? $page : 1;
+    $offset = ($page - 1) * $perPage;
+    $like = '%' . $keyword . '%';
+
+    // Hitung seluruh data yang cocok untuk menentukan jumlah halaman.
+    $countSql = "SELECT COUNT(*) AS total
+                 FROM artikel
+                 WHERE judul LIKE ?";
+    $countStmt = $conn->prepare($countSql);
+    $countStmt->bind_param("s", $like);
+    $countStmt->execute();
+    $countResult = $countStmt->get_result();
+    $total = (int) $countResult->fetch_assoc()['total'];
+    $countStmt->close();
+
+    // Ambil data untuk halaman yang diminta.
+    $dataSql = "SELECT id, judul, isi
+                FROM artikel
+                WHERE judul LIKE ?
+                ORDER BY id DESC
+                LIMIT ? OFFSET ?";
+    $dataStmt = $conn->prepare($dataSql);
+    $dataStmt->bind_param("sii", $like, $perPage, $offset);
+    $dataStmt->execute();
+    $result = $dataStmt->get_result();
+
+    $items = [];
+    while ($row = $result->fetch_assoc()) {
+        $items[] = $row;
+    }
+    $dataStmt->close();
+
+    $totalPages = (int) ceil($total / $perPage);
+
+    echo json_encode([
+        'success' => true,
+        'data' => $items,
+        'pagination' => [
+            'current_page' => $page,
+            'per_page' => $perPage,
+            'total' => $total,
+            'total_pages' => $totalPages
+        ]
+    ], JSON_UNESCAPED_UNICODE);
+
+} catch (Throwable $e) {
+    http_response_code(500);
+    error_log($e->getMessage());
+    echo json_encode([
+        'success' => false,
+        'message' => 'Terjadi kesalahan saat mengambil data.'
+    ]);
+}`;
+        }
+        return `<?php
+require_once __DIR__ . '/../config.php';
+header('Content-Type: application/json; charset=utf-8');
+
+try {
+    // Opsional: periksa sesi jika endpoint wajib login.
+    // session_start();
+    // if (empty($_SESSION['user_id'])) {
+    //     http_response_code(401);
+    //     echo json_encode(['success' => false, 'message' => 'Unauthorized']);
+    //     exit;
+    // }
+
+    $conn = $db->conn;
+
+    // 1. Validasi parameter input di sisi server.
+    $keyword = trim($_GET['q'] ?? '');
+    $page = filter_input(INPUT_GET, 'page', FILTER_VALIDATE_INT);
+    $page = ($page && $page > 0) ? $page : 1;
+
+    // Tantangan: whitelist jumlah data per halaman (5, 10, 20).
+    $allowedPerPage = [5, 10, 20];
+    $reqPerPage = filter_input(INPUT_GET, 'per_page', FILTER_VALIDATE_INT);
+    $perPage = in_array($reqPerPage, $allowedPerPage, true) ? $reqPerPage : 10;
+
+    // Tantangan: whitelist pengurutan agar aman dari SQL Injection.
+    $sortMap = [
+        'terbaru' => 'id DESC',
+        'terlama' => 'id ASC'
+    ];
+    $sortKey = $_GET['sort'] ?? 'terbaru';
+    $orderBy = $sortMap[$sortKey] ?? 'id DESC';
+
+    $offset = ($page - 1) * $perPage;
+    $like = '%' . $keyword . '%';
+
+    // 2. Pencarian pada dua kolom (judul dan isi) dengan prepared statement.
+    $countSql = "SELECT COUNT(*) AS total
+                 FROM artikel
+                 WHERE judul LIKE ? OR isi LIKE ?";
+    $countStmt = $conn->prepare($countSql);
+    $countStmt->bind_param("ss", $like, $like);
+    $countStmt->execute();
+    $total = (int) $countStmt->get_result()->fetch_assoc()['total'];
+    $countStmt->close();
+
+    // 3. Ambil data sesuai halaman & urutan whitelist.
+    $dataSql = "SELECT id, judul, isi
+                FROM artikel
+                WHERE judul LIKE ? OR isi LIKE ?
+                ORDER BY {$orderBy}
+                LIMIT ? OFFSET ?";
+    $dataStmt = $conn->prepare($dataSql);
+    $dataStmt->bind_param("ssii", $like, $like, $perPage, $offset);
+    $dataStmt->execute();
+    $result = $dataStmt->get_result();
+
+    $items = [];
+    while ($row = $result->fetch_assoc()) {
+        $items[] = $row;
+    }
+    $dataStmt->close();
+
+    $totalPages = (int) ceil($total / $perPage);
+
+    echo json_encode([
+        'success' => true,
+        'data' => $items,
+        'pagination' => [
+            'current_page' => $page,
+            'per_page' => $perPage,
+            'sort' => array_key_exists($sortKey, $sortMap) ? $sortKey : 'terbaru',
+            'total' => $total,
+            'total_pages' => $totalPages
+        ]
+    ], JSON_UNESCAPED_UNICODE);
+
+} catch (Throwable $e) {
+    http_response_code(500);
+    error_log($e->getMessage());
+    echo json_encode([
+        'success' => false,
+        'message' => 'Terjadi kesalahan saat mengambil data.'
+    ]);
+}`;
+      }
+
+      if (fileKey === 'html') {
+        if (!withChallenge) {
+          return `<section class="container">
+    <h2>Daftar Artikel</h2>
+
+    <label for="keyword">Cari artikel</label>
+    <input
+        type="search"
+        id="keyword"
+        placeholder="Ketik judul artikel..."
+        autocomplete="off"
+    >
+
+    <p id="status" aria-live="polite"></p>
+    <div id="article-list"></div>
+    <nav id="pagination" aria-label="Navigasi halaman"></nav>
+</section>
+
+<script src="assets/js/artikel-list.js"><\/script>`;
+        }
+        return `<section class="container">
+    <h2>Daftar Artikel</h2>
+
+    <div class="controls">
+        <label for="keyword">Cari artikel</label>
+        <input
+            type="search"
+            id="keyword"
+            placeholder="Ketik judul atau isi artikel..."
+            autocomplete="off"
+        >
+
+        <label for="per-page">Data per halaman</label>
+        <select id="per-page">
+            <option value="5">5 data</option>
+            <option value="10" selected>10 data</option>
+            <option value="20">20 data</option>
+        </select>
+
+        <label for="sort-by">Urutkan</label>
+        <select id="sort-by">
+            <option value="terbaru" selected>Terbaru</option>
+            <option value="terlama">Terlama</option>
+        </select>
+    </div>
+
+    <p id="status" aria-live="polite"></p>
+    <div id="article-list"></div>
+    <nav id="pagination" aria-label="Navigasi halaman"></nav>
+</section>
+
+<script src="assets/js/artikel-list.js"><\/script>`;
+      }
+
+      if (fileKey === 'js') {
+        if (!withChallenge) {
+          return `const keywordInput = document.getElementById('keyword');
+const listContainer = document.getElementById('article-list');
+const paginationContainer = document.getElementById('pagination');
+const statusElement = document.getElementById('status');
+
+let currentPage = 1;
+let debounceTimer = null;
+
+async function loadArticles(page = 1) {
+    currentPage = page;
+    const keyword = keywordInput.value.trim();
+
+    statusElement.textContent = 'Memuat data...';
+
+    const params = new URLSearchParams({
+        q: keyword,
+        page: String(currentPage)
+    });
+
+    try {
+        const response = await fetch(\`api/artikel-list.php?\${params}\`);
+        if (!response.ok) {
+            throw new Error(\`HTTP \${response.status}\`);
+        }
+
+        const result = await response.json();
+        if (!result.success) {
+            throw new Error(result.message || 'Permintaan gagal');
+        }
+
+        renderArticles(result.data);
+        renderPagination(result.pagination);
+        statusElement.textContent =
+            \`\${result.pagination.total} data ditemukan.\`;
+    } catch (error) {
+        listContainer.textContent = 'Data gagal dimuat.';
+        paginationContainer.replaceChildren();
+        statusElement.textContent = 'Terjadi kesalahan saat mengambil data.';
+        console.error(error);
+    }
+}
+
+function renderArticles(items) {
+    listContainer.replaceChildren();
+
+    if (items.length === 0) {
+        listContainer.textContent = 'Data tidak ditemukan.';
+        return;
+    }
+
+    items.forEach((item) => {
+        const article = document.createElement('article');
+        const title = document.createElement('h3');
+        const excerpt = document.createElement('p');
+
+        // textContent mencegah data dari server diperlakukan sebagai HTML.
+        title.textContent = item.judul;
+        excerpt.textContent = item.isi;
+
+        article.append(title, excerpt);
+        listContainer.append(article);
+    });
+}
+
+function renderPagination(info) {
+    paginationContainer.replaceChildren();
+
+    if (info.total_pages <= 1) return;
+
+    const prev = document.createElement('button');
+    prev.textContent = 'Sebelumnya';
+    prev.disabled = info.current_page <= 1;
+    prev.addEventListener('click', () => loadArticles(info.current_page - 1));
+    paginationContainer.append(prev);
+
+    const label = document.createElement('span');
+    label.textContent =
+        \` Halaman \${info.current_page} dari \${info.total_pages} \`;
+    paginationContainer.append(label);
+
+    const next = document.createElement('button');
+    next.textContent = 'Berikutnya';
+    next.disabled = info.current_page >= info.total_pages;
+    next.addEventListener('click', () => loadArticles(info.current_page + 1));
+    paginationContainer.append(next);
+}
+
+keywordInput.addEventListener('input', () => {
+    clearTimeout(debounceTimer);
+    debounceTimer = setTimeout(() => {
+        loadArticles(1); // Kata kunci baru selalu dimulai dari halaman pertama.
+    }, 350);
+});
+
+// Muat data awal.
+loadArticles(1);`;
+        }
+        return `const keywordInput = document.getElementById('keyword');
+const perPageSelect = document.getElementById('per-page');
+const sortSelect = document.getElementById('sort-by');
+const listContainer = document.getElementById('article-list');
+const paginationContainer = document.getElementById('pagination');
+const statusElement = document.getElementById('status');
+
+let currentPage = 1;
+let debounceTimer = null;
+
+async function loadArticles(page = 1) {
+    currentPage = page;
+    const params = new URLSearchParams({
+        q: keywordInput.value.trim(),
+        page: String(currentPage),
+        per_page: perPageSelect.value,
+        sort: sortSelect.value
+    });
+
+    statusElement.textContent = 'Memuat data...';
+
+    try {
+        const response = await fetch(\`api/artikel-list.php?\${params}\`);
+        if (!response.ok) {
+            throw new Error(\`HTTP \${response.status}\`);
+        }
+
+        const result = await response.json();
+        if (!result.success) {
+            throw new Error(result.message || 'Permintaan gagal');
+        }
+
+        renderArticles(result.data);
+        renderPagination(result.pagination);
+        statusElement.textContent =
+            \`\${result.pagination.total} data ditemukan.\`;
+    } catch (error) {
+        listContainer.textContent = 'Data gagal dimuat.';
+        paginationContainer.replaceChildren();
+        statusElement.textContent = 'Terjadi kesalahan saat mengambil data.';
+        console.error(error);
+    }
+}
+
+function renderArticles(items) {
+    listContainer.replaceChildren();
+    if (items.length === 0) {
+        listContainer.textContent = 'Data tidak ditemukan.';
+        return;
+    }
+
+    items.forEach((item) => {
+        const article = document.createElement('article');
+        const title = document.createElement('h3');
+        const excerpt = document.createElement('p');
+
+        // Aman dari XSS: gunakan textContent, bukan innerHTML.
+        title.textContent = item.judul;
+        excerpt.textContent = item.isi;
+
+        article.append(title, excerpt);
+        listContainer.append(article);
+    });
+}
+
+function renderPagination(info) {
+    paginationContainer.replaceChildren();
+    if (info.total_pages <= 1) return;
+
+    const prev = document.createElement('button');
+    prev.textContent = 'Sebelumnya';
+    prev.disabled = info.current_page <= 1;
+    prev.addEventListener('click', () => loadArticles(info.current_page - 1));
+    paginationContainer.append(prev);
+
+    // Tantangan: tombol halaman bernomor.
+    for (let i = 1; i <= info.total_pages; i++) {
+        const btn = document.createElement('button');
+        btn.textContent = String(i);
+        btn.disabled = i === info.current_page;
+        btn.addEventListener('click', () => loadArticles(i));
+        paginationContainer.append(btn);
+    }
+
+    const next = document.createElement('button');
+    next.textContent = 'Berikutnya';
+    next.disabled = info.current_page >= info.total_pages;
+    next.addEventListener('click', () => loadArticles(info.current_page + 1));
+    paginationContainer.append(next);
+}
+
+keywordInput.addEventListener('input', () => {
+    clearTimeout(debounceTimer);
+    debounceTimer = setTimeout(() => loadArticles(1), 350);
+});
+
+perPageSelect.addEventListener('change', () => loadArticles(1));
+sortSelect.addEventListener('change', () => loadArticles(1));
+
+loadArticles(1);`;
+      }
+
+      // config/debug.php
+      return `<?php
+// Praktik C (Halaman 3): Contoh konfigurasi sementara
+// untuk lingkungan pengembangan (localhost).
+// PENTING: Matikan display_errors pada lingkungan produksi!
+
+ini_set('display_errors', '1');
+ini_set('log_errors', '1');
+error_reporting(E_ALL);
+
+// Pastikan tidak ada output spasi/HTML sebelum header JSON
+// pada endpoint API seperti api/artikel-list.php.
+
+/*
+ * Checklist Teknik Debugging (7.3):
+ * 1. Reproduksi : pastikan error dapat diulang dengan langkah sama.
+ * 2. Isolasi    : browser, route, PHP, database, atau API.
+ * 3. Inspeksi   : console, network, log, dan cek nilai variabel.
+ * 4. Hipotesis  : rumuskan penyebab sebelum mengubah kode.
+ * 5. Perbaikan  : ubah bagian relevan saja.
+ * 6. Verifikasi : jalankan ulang test case & regression test.
+ */`;
+    }
+
+    const FILE_META = {
+      php: 'PHP 8 • Prepared Statement (MySQLi)',
+      html: 'HTML5 • Semantic & aria-live',
+      js: 'JavaScript ES6+ • Fetch API & Debounce',
+      debug: 'PHP Debugging • Error Logging Config'
+    };
+
+    // Simple, safe HTML escaper + lightweight syntax highlighter
+    function escapeHtml(str) {
+      return str
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;');
+    }
+
+    function highlightLine(rawLine, lang) {
+      let line = escapeHtml(rawLine);
+
+      // Comments
+      if (lang !== 'html') {
+        const trimmed = rawLine.trim();
+        if (trimmed.startsWith('//') || trimmed.startsWith('/*') || trimmed.startsWith('*') || trimmed.startsWith('*/')) {
+          return `<span class="tok-comment">${line}</span>`;
+        }
+      }
+
+      if (lang === 'html') {
+        return line.replace(/(&lt;\/?[a-zA-Z0-9-]+|\/?&gt;)/g, '<span class="tok-tag">$1</span>')
+                   .replace(/\b(class|id|for|type|placeholder|autocomplete|aria-live|aria-label|src|value|selected)=/g, '<span class="tok-attr">$1</span>=')
+                   .replace(/("[^"]*")/g, '<span class="tok-string">$1</span>');
+      }
+
+      // Tokenize strings safely first
+      const strings = [];
+      line = line.replace(/(&quot;|'[^']*'|`[^`]*`|"[^"]*")/g, (m) => {
+        const idx = strings.push(m) - 1;
+        return `\u0000STR${idx}\u0000`;
+      });
+
+      // Trailing inline comments
+      let commentPart = '';
+      const cIdx = line.indexOf('//');
+      if (cIdx !== -1) {
+        commentPart = `<span class="tok-comment">${line.slice(cIdx)}</span>`;
+        line = line.slice(0, cIdx);
+      }
+
+      if (lang === 'php') {
+        line = line.replace(/(\$[a-zA-Z_][a-zA-Z0-9_]*)/g, '<span class="tok-var">$1</span>');
+        line = line.replace(/\b(require_once|header|try|catch|if|else|while|return|echo|exit|true|false|int|array_key_exists|in_array|filter_input|trim|ceil|json_encode|http_response_code|error_log|ini_set|error_reporting|Throwable|__DIR__)\b/g, '<span class="tok-keyword">$1</span>');
+      } else {
+        line = line.replace(/\b(const|let|async|function|await|try|catch|if|return|throw|new|for|true|false|null)\b/g, '<span class="tok-keyword">$1</span>');
+        line = line.replace(/\b(document|console|window|URLSearchParams|Error|String|fetch|setTimeout|clearTimeout)\b/g, '<span class="tok-fn">$1</span>');
+      }
+
+      line = line.replace(/\b(\d+)\b/g, '<span class="tok-number">$1</span>');
+      line = line.replace(/\u0000STR(\d+)\u0000/g, (_, idx) => `<span class="tok-string">${strings[Number(idx)]}</span>`);
+      return line + commentPart;
+    }
+
+    let activeFile = 'php';
+    let withChallenge = true;
+
+    function renderCode() {
+      const code = getCodeSource(activeFile, withChallenge);
+      const lang = activeFile === 'html' ? 'html' : (activeFile === 'js' ? 'js' : 'php');
+      const lines = code.split('\n');
+      const container = document.getElementById('codeViewer');
+      container.innerHTML = lines.map((ln, idx) =>
+        `<div class="line-row"><span class="line-num">${idx + 1}</span><span class="line-code">${highlightLine(ln, lang) || ' '}</span></div>`
+      ).join('');
+      document.getElementById('codeStatusLeft').textContent = FILE_META[activeFile];
+      document.getElementById('codeStatusRight').textContent = `${lines.length} baris • UTF-8`;
+
+      // Sync challenge UI on right panel
+      document.getElementById('challengeControls').style.display = withChallenge ? 'grid' : 'none';
+    }
+
+    // File Tab Switching
+    document.getElementById('fileTabs').addEventListener('click', (e) => {
+      const btn = e.target.closest('.file-tab');
+      if (!btn) return;
+      activeFile = btn.dataset.file;
+      document.querySelectorAll('.file-tab').forEach((t) => {
+        const isActive = t.dataset.file === activeFile;
+        t.classList.toggle('bg-slate-950', isActive);
+        t.classList.toggle('border-slate-700', isActive);
+        t.classList.toggle('text-sky-300', isActive);
+        t.classList.toggle('border-transparent', !isActive);
+        t.classList.toggle('text-slate-400', !isActive);
+      });
+      renderCode();
+    });
+
+    // Challenge Toggle Sync
+    function setChallengeMode(val) {
+      withChallenge = val;
+      document.getElementById('toggleChallenge').checked = val;
+      document.getElementById('toggleChallengeMobile').checked = val;
+      if (!val) {
+        document.getElementById('perPageSelect').value = '10';
+        document.getElementById('sortSelect').value = 'terbaru';
+      }
+      renderCode();
+      loadArticles(1);
+    }
+    document.getElementById('toggleChallenge').addEventListener('change', (e) => setChallengeMode(e.target.checked));
+    document.getElementById('toggleChallengeMobile').addEventListener('change', (e) => setChallengeMode(e.target.checked));
+
+    // Copy Code Button with fallback
+    function showToast(msg) {
+      const toast = document.getElementById('toast');
+      toast.textContent = msg;
+      toast.classList.add('show');
+      clearTimeout(window.__toastTimer);
+      window.__toastTimer = setTimeout(() => toast.classList.remove('show'), 2200);
+    }
+
+    document.getElementById('btnCopyCode').addEventListener('click', () => {
+      const text = getCodeSource(activeFile, withChallenge);
+      const done = () => showToast(`Kode ${activeFile.toUpperCase()} disalin ke clipboard!`);
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(text).then(done).catch(() => fallbackCopy(text, done));
+      } else {
+        fallbackCopy(text, done);
+      }
+    });
+
+    function fallbackCopy(text, cb) {
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      ta.style.position = 'fixed';
+      ta.style.opacity = '0';
+      document.body.appendChild(ta);
+      ta.select();
+      try { document.execCommand('copy'); cb(); } catch (err) { showToast('Gagal menyalin kode.'); }
+      document.body.removeChild(ta);
+    }
+
+    // Split / Code / Result View Switcher
+    const leftPanel = document.getElementById('leftPanel');
+    const rightPanel = document.getElementById('rightPanel');
+    function setLayout(mode) {
+      const btns = {
+        split: document.getElementById('btnViewSplit'),
+        code: document.getElementById('btnViewCode'),
+        result: document.getElementById('btnViewResult')
+      };
+      Object.entries(btns).forEach(([k, b]) => {
+        b.classList.toggle('bg-blue-600', k === mode);
+        b.classList.toggle('text-white', k === mode);
+        b.classList.toggle('text-slate-300', k !== mode);
+      });
+      if (mode === 'split') {
+        leftPanel.classList.remove('panel-hidden', 'lg:w-full');
+        leftPanel.classList.add('lg:w-1/2');
+        rightPanel.classList.remove('panel-hidden', 'lg:w-full');
+        rightPanel.classList.add('lg:w-1/2');
+      } else if (mode === 'code') {
+        leftPanel.classList.remove('panel-hidden', 'lg:w-1/2');
+        leftPanel.classList.add('lg:w-full');
+        rightPanel.classList.add('panel-hidden');
+      } else {
+        leftPanel.classList.add('panel-hidden');
+        rightPanel.classList.remove('panel-hidden', 'lg:w-1/2');
+        rightPanel.classList.add('lg:w-full');
+      }
+    }
+    document.getElementById('btnViewSplit').addEventListener('click', () => setLayout('split'));
+    document.getElementById('btnViewCode').addEventListener('click', () => setLayout('code'));
+    document.getElementById('btnViewResult').addEventListener('click', () => setLayout('result'));
+
+    // Right Panel Sub-Tab Switching
+    let perfChartInstance = null;
+    document.getElementById('resultTabs').addEventListener('click', (e) => {
+      const btn = e.target.closest('.res-tab');
+      if (!btn) return;
+      const target = btn.dataset.tab;
+      document.querySelectorAll('.res-tab').forEach((t) => {
+        const isActive = t.dataset.tab === target;
+        t.classList.toggle('border-blue-600', isActive);
+        t.classList.toggle('text-blue-700', isActive);
+        t.classList.toggle('font-semibold', isActive);
+        t.classList.toggle('border-transparent', !isActive);
+        t.classList.toggle('text-slate-500', !isActive);
+        t.classList.toggle('font-medium', !isActive);
+      });
+      ['app', 'testing', 'perf', 'refleksi'].forEach((id) => {
+        document.getElementById(`tab-${id}`).classList.toggle('hidden', id !== target);
+      });
+      if (target === 'perf') renderPerfChart();
+    });
+
+    // =========================================================
+    // 3. LIVE SIMULATED BACKEND (api/artikel-list.php)
+    // =========================================================
+    function simulateArtikelApi({ q = '', page = 1, per_page = 10, sort = 'terbaru', forceError = false, searchIsi = true }) {
+      if (forceError) {
+        return {
+          status: 500,
+          body: { success: false, message: 'Terjadi kesalahan saat mengambil data.' }
+        };
+      }
+      const allowedPerPage = [5, 10, 20];
+      const safePerPage = allowedPerPage.includes(Number(per_page)) ? Number(per_page) : 10;
+      const parsedPage = parseInt(page, 10);
+      const safePage = !Number.isNaN(parsedPage) && parsedPage > 0 ? parsedPage : 1;
+      const safeSort = sort === 'terlama' ? 'terlama' : 'terbaru';
+      const keyword = String(q || '').trim().toLowerCase();
+
+      const filtered = ARTICLES_DB.filter((item) => {
+        if (!keyword) return true;
+        const matchTitle = item.judul.toLowerCase().includes(keyword);
+        const matchBody = searchIsi ? item.isi.toLowerCase().includes(keyword) : false;
+        return matchTitle || matchBody;
+      });
+
+      filtered.sort((a, b) => (safeSort === 'terlama' ? a.id - b.id : b.id - a.id));
+
+      const total = filtered.length;
+      const totalPages = Math.ceil(total / safePerPage);
+      const offset = (safePage - 1) * safePerPage;
+      const data = filtered.slice(offset, offset + safePerPage);
+
+      const pagination = withChallenge
+        ? { current_page: safePage, per_page: safePerPage, sort: safeSort, total, total_pages: totalPages }
+        : { current_page: safePage, per_page: safePerPage, total, total_pages: totalPages };
+
+      return {
+        status: 200,
+        body: { success: true, data, pagination }
+      };
+    }
+
+    // Frontend AJAX + Debounce implementation
+    const keywordInput = document.getElementById('keyword');
+    const perPageSelect = document.getElementById('perPageSelect');
+    const sortSelect = document.getElementById('sortSelect');
+    const simulateErrorChk = document.getElementById('simulateError');
+    const listContainer = document.getElementById('article-list');
+    const paginationContainer = document.getElementById('pagination');
+    const statusBadge = document.getElementById('statusBadge');
+
+    let currentPage = 1;
+    let debounceTimer = null;
+
+    function loadArticles(page = 1) {
+      currentPage = page;
+      const keyword = keywordInput.value.trim();
+      const perPage = withChallenge ? Number(perPageSelect.value) : 10;
+      const sort = withChallenge ? sortSelect.value : 'terbaru';
+      const forceError = simulateErrorChk.checked;
+
+      const params = new URLSearchParams({ q: keyword, page: String(currentPage) });
+      if (withChallenge) {
+        params.set('per_page', String(perPage));
+        params.set('sort', sort);
+      }
+
+      statusBadge.innerHTML = '<span class="spinner"></span><span>Memuat data...</span>';
+      const startTime = performance.now();
+
+      setTimeout(() => {
+        const res = simulateArtikelApi({
+          q: keyword,
+          page: currentPage,
+          per_page: perPage,
+          sort,
+          forceError,
+          searchIsi: withChallenge
+        });
+        const elapsed = Math.max(8, Math.round(performance.now() - startTime));
+
+        // Update Network Inspector
+        const netStatus = document.getElementById('netStatus');
+        document.getElementById('netUrl').textContent = `GET api/artikel-list.php?${params.toString()}`;
+        document.getElementById('netMeta').textContent = `${elapsed} ms • ${(new Blob([JSON.stringify(res.body)]).size / 1024).toFixed(2)} KB`;
+        document.getElementById('netResponse').textContent = JSON.stringify(res.body, null, 2);
+
+        if (res.status !== 200 || !res.body.success) {
+          netStatus.textContent = `${res.status} Internal Server Error`;
+          netStatus.className = 'px-2 py-0.5 rounded text-[11px] font-semibold bg-rose-900/70 text-rose-300 border border-rose-700';
+          listContainer.replaceChildren();
+          const errBox = document.createElement('div');
+          errBox.className = 'rounded-lg border border-rose-200 bg-rose-50 text-rose-700 px-3 py-4 text-sm text-center font-medium';
+          errBox.textContent = 'Data gagal dimuat. (' + (res.body.message || 'HTTP ' + res.status) + ')';
+          listContainer.appendChild(errBox);
+          paginationContainer.replaceChildren();
+          statusBadge.textContent = 'Terjadi kesalahan saat mengambil data.';
+          statusBadge.className = 'text-xs font-medium text-rose-700 bg-rose-50 border border-rose-200 px-2.5 py-1 rounded-full';
+          return;
+        }
+
+        netStatus.textContent = '200 OK';
+        netStatus.className = 'px-2 py-0.5 rounded text-[11px] font-semibold bg-emerald-900/70 text-emerald-300 border border-emerald-700';
+        statusBadge.className = 'text-xs font-medium text-slate-600 bg-slate-100 px-2.5 py-1 rounded-full';
+        statusBadge.textContent = `${res.body.pagination.total} data ditemukan.`;
+
+        renderArticles(res.body.data);
+        renderPagination(res.body.pagination);
+      }, 90);
+    }
+
+    function renderArticles(items) {
+      listContainer.replaceChildren();
+      if (items.length === 0) {
+        const empty = document.createElement('div');
+        empty.className = 'rounded-lg border border-dashed border-slate-300 bg-slate-50 text-slate-600 px-4 py-8 text-sm text-center';
+        empty.textContent = 'Data tidak ditemukan.';
+        listContainer.appendChild(empty);
+        return;
+      }
+
+      items.forEach((item) => {
+        const article = document.createElement('article');
+        article.className = 'rounded-lg border border-slate-200 bg-white hover:border-blue-300 hover:shadow-sm transition p-3.5';
+
+        const header = document.createElement('div');
+        header.className = 'flex items-start justify-between gap-2';
+
+        const title = document.createElement('h3');
+        title.className = 'text-sm font-semibold text-slate-900';
+        title.textContent = item.judul; // XSS-safe
+
+        const badge = document.createElement('span');
+        badge.className = 'text-[10px] font-semibold text-slate-500 bg-slate-100 px-1.5 py-0.5 rounded shrink-0 code-font';
+        badge.textContent = `#${item.id}`;
+
+        const excerpt = document.createElement('p');
+        excerpt.className = 'text-xs text-slate-600 mt-1 leading-relaxed';
+        excerpt.textContent = item.isi; // XSS-safe
+
+        header.append(title, badge);
+        article.append(header, excerpt);
+        listContainer.appendChild(article);
+      });
+    }
+
+    function renderPagination(info) {
+      paginationContainer.replaceChildren();
+      if (info.total_pages <= 1) {
+        if (info.total > 0) {
+          const only = document.createElement('span');
+          only.className = 'text-xs text-slate-500';
+          only.textContent = `Halaman 1 dari 1 (${info.total} data)`;
+          paginationContainer.appendChild(only);
+        }
+        return;
+      }
+
+      const infoText = document.createElement('span');
+      infoText.className = 'text-xs text-slate-500';
+      infoText.textContent = `Halaman ${info.current_page} dari ${info.total_pages}`;
+      paginationContainer.appendChild(infoText);
+
+      const group = document.createElement('div');
+      group.className = 'flex flex-wrap items-center gap-1';
+
+      const prev = document.createElement('button');
+      prev.type = 'button';
+      prev.textContent = 'Sebelumnya';
+      prev.disabled = info.current_page <= 1;
+      prev.className = 'px-2.5 py-1 text-xs rounded border border-slate-300 bg-white text-slate-700 hover:bg-slate-50 disabled:opacity-40 disabled:cursor-not-allowed';
+      prev.addEventListener('click', () => loadArticles(info.current_page - 1));
+      group.appendChild(prev);
+
+      if (withChallenge) {
+        for (let i = 1; i <= info.total_pages; i++) {
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.textContent = String(i);
+          const active = i === info.current_page;
+          btn.className = active
+            ? 'px-2.5 py-1 text-xs rounded border border-blue-600 bg-blue-600 text-white font-semibold'
+            : 'px-2.5 py-1 text-xs rounded border border-slate-300 bg-white text-slate-700 hover:bg-slate-50';
+          btn.disabled = active;
+          btn.addEventListener('click', () => loadArticles(i));
+          group.appendChild(btn);
+        }
+      }
+
+      const next = document.createElement('button');
+      next.type = 'button';
+      next.textContent = 'Berikutnya';
+      next.disabled = info.current_page >= info.total_pages;
+      next.className = 'px-2.5 py-1 text-xs rounded border border-slate-300 bg-white text-slate-700 hover:bg-slate-50 disabled:opacity-40 disabled:cursor-not-allowed';
+      next.addEventListener('click', () => loadArticles(info.current_page + 1));
+      group.appendChild(next);
+
+      paginationContainer.appendChild(group);
+    }
+
+    keywordInput.addEventListener('input', () => {
+      clearTimeout(debounceTimer);
+      statusBadge.innerHTML = '<span class="text-blue-600">Menunggu jeda debounce 350ms...</span>';
+      debounceTimer = setTimeout(() => loadArticles(1), 350);
+    });
+    perPageSelect.addEventListener('change', () => loadArticles(1));
+    sortSelect.addEventListener('change', () => loadArticles(1));
+    simulateErrorChk.addEventListener('change', () => loadArticles(currentPage));
+
+    document.querySelectorAll('.quick-search').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        keywordInput.value = btn.dataset.q;
+        simulateErrorChk.checked = false;
+        loadArticles(1);
+      });
+    });
+
+    // =========================================================
+    // 4. TESTING TABLES (TC-01..TC-10 & AJ-01..AJ-08)
+    // =========================================================
+    const tcData = [
+      { id: 'TC-01', fitur: 'Login valid', expected: 'Pengguna masuk dan diarahkan sesuai hak akses.', status: 'PASS' },
+      { id: 'TC-02', fitur: 'Login tidak valid', expected: 'Login ditolak dengan pesan aman tanpa bocor info sensitif.', status: 'PASS' },
+      { id: 'TC-03', fitur: 'Akses tanpa sesi', expected: 'Dashboard dialihkan ke login atau menolak akses.', status: 'PASS' },
+      { id: 'TC-04', fitur: 'Logout + Back', expected: 'Sesi berakhir; halaman terlindungi tidak terbuka lagi.', status: 'PASS' },
+      { id: 'TC-05', fitur: 'Validasi form', expected: 'Field wajib kosong ditolak dan data tidak disimpan.', status: 'PASS' },
+      { id: 'TC-06', fitur: 'Create', expected: 'Data uji valid tersimpan dan tampil pada daftar.', status: 'PASS' },
+      { id: 'TC-07', fitur: 'Update', expected: 'Perubahan atribut tersimpan dan ditampilkan.', status: 'PASS' },
+      { id: 'TC-08', fitur: 'Delete', expected: 'Data terhapus setelah konfirmasi dan tidak tampil lagi.', status: 'PASS' },
+      { id: 'TC-09', fitur: 'API berhasil', expected: 'Endpoint mengembalikan HTTP 200 dengan JSON valid.', status: 'PASS' },
+      { id: 'TC-10', fitur: 'API gagal', expected: 'ID tidak valid/error ditangani tanpa stack trace internal.', status: 'PASS' }
+    ];
+
+    const ajData = [
+      { id: 'AJ-01', skenario: 'Halaman pertama', result: 'Belum diuji otomatis', status: 'WAIT' },
+      { id: 'AJ-02', skenario: 'Halaman berikutnya', result: 'Belum diuji otomatis', status: 'WAIT' },
+      { id: 'AJ-03', skenario: 'Halaman sebelumnya', result: 'Belum diuji otomatis', status: 'WAIT' },
+      { id: 'AJ-04', skenario: 'Pencarian cocok', result: 'Belum diuji otomatis', status: 'WAIT' },
+      { id: 'AJ-05', skenario: 'Pencarian tidak cocok', result: 'Belum diuji otomatis', status: 'WAIT' },
+      { id: 'AJ-06', skenario: 'Reset ke halaman 1 saat cari', result: 'Belum diuji otomatis', status: 'WAIT' },
+      { id: 'AJ-07', skenario: 'Input kosong (tampil semua)', result: 'Belum diuji otomatis', status: 'WAIT' },
+      { id: 'AJ-08', skenario: 'Request gagal (HTTP 500)', result: 'Belum diuji otomatis', status: 'WAIT' }
+    ];
+
+    function statusBadgeClass(st) {
+      if (st === 'PASS') return 'bg-emerald-100 text-emerald-800 border-emerald-200';
+      if (st === 'FAIL') return 'bg-rose-100 text-rose-800 border-rose-200';
+      return 'bg-slate-100 text-slate-600 border-slate-200';
+    }
+
+    function updateTestKpis() {
+      const all = [...tcData, ...ajData];
+      document.getElementById('kpiTotal').textContent = String(all.length);
+      document.getElementById('kpiPass').textContent = String(all.filter((x) => x.status === 'PASS').length);
+      document.getElementById('kpiFail').textContent = String(all.filter((x) => x.status === 'FAIL').length);
+    }
+
+    function renderTestTables() {
+      const tcBody = document.getElementById('tcTableBody');
+      tcBody.innerHTML = tcData.map((row, idx) => `
+        <tr class="hover:bg-slate-50">
+          <td class="py-2 px-3 font-semibold code-font text-slate-800 whitespace-nowrap">${row.id}</td>
+          <td class="py-2 px-3 font-medium text-slate-900 whitespace-nowrap">${row.fitur}</td>
+          <td class="py-2 px-3 text-slate-600">${row.expected}</td>
+          <td class="py-2 px-3 text-center">
+            <button type="button" data-tc="${idx}" class="tc-toggle px-2 py-0.5 rounded-full text-[11px] font-semibold border ${statusBadgeClass(row.status)}">${row.status}</button>
+          </td>
+        </tr>
+      `).join('');
+
+      const ajBody = document.getElementById('ajTableBody');
+      ajBody.innerHTML = ajData.map((row) => `
+        <tr class="hover:bg-slate-50">
+          <td class="py-2 px-3 font-semibold code-font text-slate-800 whitespace-nowrap">${row.id}</td>
+          <td class="py-2 px-3 font-medium text-slate-900">${row.skenario}</td>
+          <td class="py-2 px-3 text-slate-600">${row.result}</td>
+          <td class="py-2 px-3 text-center">
+            <span class="px-2 py-0.5 rounded-full text-[11px] font-semibold border ${statusBadgeClass(row.status)}">${row.status === 'WAIT' ? 'SIAP' : row.status}</span>
+          </td>
+        </tr>
+      `).join('');
+
+      updateTestKpis();
+    }
+
+    document.getElementById('tcTableBody').addEventListener('click', (e) => {
+      const btn = e.target.closest('.tc-toggle');
+      if (!btn) return;
+      const idx = Number(btn.dataset.tc);
+      tcData[idx].status = tcData[idx].status === 'PASS' ? 'FAIL' : 'PASS';
+      renderTestTables();
+    });
+
+    document.getElementById('btnRunAjaxTests').addEventListener('click', () => {
+      const t1 = simulateArtikelApi({ q: '', page: 1, per_page: 10 });
+      ajData[0].status = t1.status === 200 && t1.body.data.length === 10 && t1.body.pagination.total_pages === 3 ? 'PASS' : 'FAIL';
+      ajData[0].result = `${t1.body.data.length} data tampil, hal ${t1.body.pagination.current_page}/${t1.body.pagination.total_pages}.`;
+
+      const t2 = simulateArtikelApi({ q: '', page: 2, per_page: 10 });
+      ajData[1].status = t2.status === 200 && t2.body.pagination.current_page === 2 && t2.body.data[0].id !== t1.body.data[0].id ? 'PASS' : 'FAIL';
+      ajData[1].result = `Berpindah ke hal 2 (ID awal #${t2.body.data[0].id}).`;
+
+      const t3 = simulateArtikelApi({ q: '', page: 1, per_page: 10 });
+      ajData[2].status = t3.status === 200 && t3.body.data[0].id === t1.body.data[0].id ? 'PASS' : 'FAIL';
+      ajData[2].result = `Kembali ke hal 1 (ID awal #${t3.body.data[0].id}).`;
+
+      const t4 = simulateArtikelApi({ q: 'PHP', page: 1, per_page: 10 });
+      ajData[3].status = t4.status === 200 && t4.body.pagination.total > 0 ? 'PASS' : 'FAIL';
+      ajData[3].result = `Kata "PHP": ${t4.body.pagination.total} data cocok.`;
+
+      const t5 = simulateArtikelApi({ q: 'zzz_tidak_ada', page: 1, per_page: 10 });
+      ajData[4].status = t5.status === 200 && t5.body.data.length === 0 ? 'PASS' : 'FAIL';
+      ajData[4].result = '0 data cocok, pesan kosong ditampilkan.';
+
+      const t6 = simulateArtikelApi({ q: 'AJAX', page: 1, per_page: 10 });
+      ajData[5].status = t6.body.pagination.current_page === 1 ? 'PASS' : 'FAIL';
+      ajData[5].result = `Reset currentPage = 1 (${t6.body.pagination.total} data ditemukan).`;
+
+      const t7 = simulateArtikelApi({ q: '', page: 1, per_page: 10 });
+      ajData[6].status = t7.body.pagination.total === ARTICLES_DB.length ? 'PASS' : 'FAIL';
+      ajData[6].result = `Semua ${t7.body.pagination.total} data kembali tampil.`;
+
+      const t8 = simulateArtikelApi({ forceError: true });
+      ajData[7].status = t8.status === 500 && t8.body.success === false ? 'PASS' : 'FAIL';
+      ajData[7].result = `HTTP 500 tertangani: "${t8.body.message}"`;
+
+      renderTestTables();
+      showToast('Semua 8 skenario pengujian AJAX berhasil dijalankan!');
+    });
+
+    // =========================================================
+    // 5. PERFORMA CHART & USABILITY QUESTIONNAIRE
+    // =========================================================
+    function renderPerfChart() {
+      const ctx = document.getElementById('perfChart');
+      if (!ctx || typeof Chart === 'undefined') return;
+      if (perfChartInstance) {
+        perfChartInstance.destroy();
+      }
+      perfChartInstance = new Chart(ctx, {
+        type: 'bar',
+        data: {
+          labels: ['Record/Respons', 'Ukuran JSON (KB)', 'Waktu API (ms)', 'Skor Lighthouse'],
+          datasets: [
+            {
+              label: 'Sebelum Pagination (Contoh)',
+              data: [25, 18.4, 145, 82],
+              backgroundColor: 'rgba(148, 163, 184, 0.85)',
+              borderRadius: 6
+            },
+            {
+              label: 'Sesudah Pagination (Contoh)',
+              data: [10, 7.6, 62, 95],
+              backgroundColor: 'rgba(37, 99, 235, 0.9)',
+              borderRadius: 6
+            }
+          ]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: {
+            legend: { position: 'top', labels: { font: { size: 11 } } }
+          },
+          scales: {
+            y: { beginAtZero: true, grid: { color: '#e2e8f0' } },
+            x: { grid: { display: false }, ticks: { font: { size: 11 } } }
+          }
+        }
+      });
+    }
+
+    const usabilityItems = [
+      { text: '1. Saya dapat memahami struktur navigasi aplikasi.', scores: [4, 5, 4] },
+      { text: '2. Label menu dan tombol mudah dipahami.', scores: [5, 4, 4] },
+      { text: '3. Formulir mudah diisi dan umpan balik jelas.', scores: [4, 5, 4] },
+      { text: '4. Saya dapat menyelesaikan tugas tanpa bantuan.', scores: [4, 4, 5] },
+      { text: '5. Tampilan aplikasi konsisten antar halaman.', scores: [4, 4, 4] },
+      { text: '6. Saya merasa nyaman menggunakan aplikasi ini.', scores: [5, 4, 5] }
+    ];
+
+    function renderUsability() {
+      const tbody = document.getElementById('usabilityBody');
+      let totalSum = 0;
+      let totalCount = 0;
+
+      tbody.innerHTML = usabilityItems.map((item, rIdx) => {
+        const avg = (item.scores[0] + item.scores[1] + item.scores[2]) / 3;
+        totalSum += item.scores[0] + item.scores[1] + item.scores[2];
+        totalCount += 3;
+        return `
+          <tr>
+            <td class="py-2 px-2 text-slate-700">${item.text}</td>
+            ${item.scores.map((s, cIdx) => `
+              <td class="py-1.5 px-1 text-center">
+                <input type="number" min="1" max="5" value="${s}" data-r="${rIdx}" data-c="${cIdx}"
+                  class="u-score w-11 text-center py-0.5 rounded border border-slate-300 text-xs focus:outline-none focus:ring-1 focus:ring-blue-500">
+              </td>
+            `).join('')}
+            <td class="py-2 px-2 text-center font-semibold text-blue-700">${avg.toFixed(2).replace('.', ',')}</td>
+          </tr>
+        `;
+      }).join('');
+
+      document.getElementById('usabilityAvg').textContent = `${(totalSum / totalCount).toFixed(2).replace('.', ',')} / 5`;
+    }
+
+    document.getElementById('usabilityBody').addEventListener('change', (e) => {
+      const input = e.target.closest('.u-score');
+      if (!input) return;
+      const val = Math.min(5, Math.max(1, parseInt(input.value, 10) || 1));
+      usabilityItems[Number(input.dataset.r)].scores[Number(input.dataset.c)] = val;
+      renderUsability();
+    });
+
+    // =========================================================
+    // 6. REFLECTION QUESTIONS (PART 14)
+    // =========================================================
+    const reflections = [
+      { q: '1. Perbedaan pengujian fungsional dan nonfungsional?', a: 'Pengujian fungsional memeriksa apakah fitur menghasilkan keluaran sesuai spesifikasi (misalnya login, CRUD, pencarian AJAX). Nonfungsional memeriksa kualitas pendukung seperti performa (waktu muat), keamanan (XSS/SQLi), dan usability.' },
+      { q: '2. Mengapa test case perlu hasil diharapkan dan hasil aktual?', a: 'Agar terdapat pembanding objektif untuk menentukan status PASS atau FAIL serta mendokumentasikan penyimpangan bug secara terukur.' },
+      { q: '3. Cara membedakan masalah frontend, backend, database, dan API?', a: 'Frontend terlihat di Console JS/DOM; API terlihat di tab Network (URL, status code, JSON); backend terlihat dari log PHP/stack trace; database terlihat dari error query SQL atau ketidaksesuaian kolom/hasil.' },
+      { q: '4. Mengapa detail error tidak boleh ditampilkan di produksi?', a: 'Pesan error detail (path file, struktur tabel, query SQL) dapat dimanfaatkan penyerang untuk memetakan celah keamanan aplikasi.' },
+      { q: '5. Indikator performa paling relevan untuk halaman daftar?', a: 'Jumlah request, ukuran transfer respons JSON, waktu respons API (TTFB), dan skor Performance Lighthouse karena berdampak langsung pada kecepatan render.' },
+      { q: '6. Temuan usability yang menghambat & solusinya?', a: 'Umumnya pengguna bingung saat tidak ada indikator loading atau saat pencarian dari halaman akhir menghasilkan kosong. Solusinya adalah status aria-live "Memuat data..." dan reset otomatis currentPage = 1.' },
+      { q: '7. Mengapa pengujian ulang (regression testing) diperlukan?', a: 'Untuk memastikan perbaikan bug benar-benar menyelesaikan masalah tanpa merusak fitur lain yang sebelumnya sudah berjalan baik.' }
+    ];
+
+    document.getElementById('reflectionList').innerHTML = reflections.map((item) => `
+      <details class="rounded-lg border border-slate-200 bg-slate-50 open:bg-white transition">
+        <summary class="cursor-pointer px-3 py-2 text-xs font-semibold text-slate-800 hover:text-blue-700 select-none">${item.q}</summary>
+        <p class="px-3 pb-2.5 text-xs text-slate-600 leading-relaxed">${item.a}</p>
+      </details>
+    `).join('');
+
+    // =========================================================
+    // 7. INITIALIZE APP
+    // =========================================================
+    renderCode();
+    renderTestTables();
+    renderUsability();
+    loadArticles(1);
+  </script>
+</body>
+</html>
